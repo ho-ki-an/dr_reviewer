@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRレビュワー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font:13px/1.45 "Yu Gothic UI","Meiryo",system-ui,sans-serif;color:#222;background:#eef0f3;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:#fff;border-bottom:1px solid #d5d9e0;position:relative;z-index:5}
+.logo{font-size:15px;font-weight:bold;margin-right:4px;letter-spacing:.03em}
+.btn{font:inherit;padding:4px 10px;border:1px solid #c4c9d2;border-radius:6px;background:#fff;cursor:pointer;white-space:nowrap;color:#222}
+.btn:hover{background:#f3f5f8}
+.btn.on{background:#2b3a55;color:#fff;border-color:#2b3a55}
+.btn:disabled{opacity:.4;cursor:default;background:#fff}
+.btn.pri{background:#2b6fd6;color:#fff;border-color:#2b6fd6}
+.btn.danger{color:#c00018;border-color:#e3a0a8}
+.btn.sm{padding:1px 7px;font-size:12px}
+.syncok{border-color:#3b9b5a;color:#1d6b37}
+.syncng{border-color:#d0021b;color:#c00018}
+.grp{display:inline-flex}
+.grp .btn{border-radius:0;margin-left:-1px}
+.grp .btn:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.grp .btn:last-child{border-radius:0 6px 6px 0}
+select,input,textarea{font:inherit}
+select{padding:3px 4px;border:1px solid #c4c9d2;border-radius:6px;background:#fff;max-width:280px}
+.sp{flex:1}
+.lbl{color:#666;font-size:12px}
+#projname{font-weight:bold;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stat{font-size:12px;white-space:nowrap}
+.chip{display:inline-block;padding:0 6px;border-radius:9px;color:#fff;font-weight:bold;font-size:11.5px;margin-left:2px}
+.rA{background:#d0021b}.rB{background:#ff7a00}.rC{background:#ffd800;color:#3a2c00}.rD{background:#fff;color:#333;box-shadow:inset 0 0 0 1.5px #555}
+.tA{color:#d0021b}.tB{color:#e86a00}.tC{color:#b08a00}.tD{color:#555}
+main{flex:1;position:relative;min-height:0}
+#v-dwg,#v-list{position:absolute;inset:0}
+#scroller{position:absolute;inset:0;overflow:auto;background:#9aa1ab}
+#stage{position:relative}
+#stage.m-pin,#stage.m-rect{cursor:crosshair}
+#stage.panning{cursor:grabbing}
+#cv{position:absolute;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#ov{position:absolute;left:0;top:0;overflow:visible}
+#ov .pin{cursor:pointer}
+#ov .pin.mine{cursor:move}
+#ov text{font-family:Arial,"Yu Gothic UI",sans-serif;font-weight:bold;pointer-events:none;user-select:none}
+@keyframes fl{0%,100%{opacity:1}50%{opacity:.15}}
+#ov .flash{animation:fl .5s ease-in-out 5}
+#cards{position:absolute;left:0;top:0;width:0;height:0}
+.card{position:absolute;width:256px;background:#fff;border-radius:9px;box-shadow:0 3px 14px rgba(0,0,0,.3);font-size:12.5px;padding:3px;z-index:1}
+.card.front{z-index:3}
+.card.st-open{z-index:4;width:290px}
+.card.draft{z-index:5;width:290px}
+.box{border:2px solid #999;border-radius:7px;padding:3px 7px 4px;margin:3px 0;background:#fff}
+.b-chk{border-color:#d0021b}
+.b-des{border-color:#1f6fd1}
+.b-wait{border-color:#c9ced6;border-style:dashed;color:#888}
+.n-chk{color:#c00018;font-weight:bold}
+.n-des{color:#1a5fb4;font-weight:bold}
+.ch{display:flex;align-items:center;gap:6px;cursor:move;user-select:none;min-height:24px}
+.ah{display:flex;align-items:center;gap:6px;min-height:20px}
+.tm{color:#888;font-size:11px}
+.tx{white-space:pre-wrap;word-break:break-all;margin-top:1px}
+.st-mini .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk{font-weight:bold;white-space:nowrap}
+.bd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 4px;color:#fff;font:bold 12px Arial,sans-serif;border-radius:12px;flex:none}
+.bd.kA{background:#d0021b;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);min-width:28px;height:28px;border-radius:0}
+.bd.kB{background:#ff7a00}
+.bd.kC{background:#ffd800;color:#3a2c00;box-shadow:inset 0 0 0 1.5px #a07f00}
+.bd.kD{background:#fff;color:#333;box-shadow:inset 0 0 0 2.2px #555}
+.ck{display:inline-flex;align-items:center;gap:2px;font-size:12px;white-space:nowrap;cursor:pointer;user-select:none}
+.ck input{margin:0;width:15px;height:15px;cursor:pointer}
+.ck.dis{cursor:default;opacity:.75}
+.ck.dis input{cursor:default}
+.ck.on{font-weight:bold;color:#1d6b37}
+.ib{border:0;background:none;cursor:pointer;font-size:13px;color:#555;padding:0 3px;line-height:1}
+.ib:hover{color:#000}
+.mk{font-size:11px;color:#fff;background:#2e9a52;border-radius:8px;padding:0 5px;font-weight:bold}
+.more{display:block;width:100%;border:0;background:#f1f3f6;border-radius:5px;color:#456;cursor:pointer;font-size:11.5px;padding:2px;margin:2px 0}
+.acts{display:flex;gap:4px;justify-content:flex-end;margin-top:3px;flex-wrap:wrap}
+.card textarea{width:100%;min-height:54px;resize:vertical;border:1px solid #c4c9d2;border-radius:6px;padding:4px 6px}
+.rsel{display:flex;gap:3px;margin:3px 0 4px}
+.rsel label{flex:1;text-align:center;border:1.5px solid #ccc;border-radius:6px;padding:2px 0;cursor:pointer;font-size:11.5px;line-height:1.2}
+.rsel input{display:none}
+.rsel label.sel{color:#fff}
+.rsel label.sel.kA{background:#d0021b;border-color:#d0021b}
+.rsel label.sel.kB{background:#ff7a00;border-color:#ff7a00}
+.rsel label.sel.kC{background:#ffd800;border-color:#a07f00;color:#3a2c00}
+.rsel label.sel.kD{background:#fff;border-color:#333;color:#222;box-shadow:inset 0 0 0 1px #333}
+.done-card{opacity:.8}
+#legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.94);border-radius:8px;padding:6px 10px;font-size:11.5px;box-shadow:0 1px 6px rgba(0,0,0,.25);z-index:4;line-height:1.7}
+#legend svg{vertical-align:middle}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#eef0f3;z-index:3}
+#empty .in{background:#fff;border-radius:12px;padding:22px 28px;max-width:560px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#empty h2{margin:0 0 8px;font-size:17px}
+#empty ol{padding-left:20px;margin:8px 0}
+#empty li{margin:4px 0}
+.sub{color:#666;font-size:12px}
+/* 一覧 */
+#v-list{display:flex;flex-direction:column;background:#fff}
+#lbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #e1e4e9;background:#f8f9fb}
+#lbar input[type=search]{padding:3px 6px;border:1px solid #c4c9d2;border-radius:6px;width:170px}
+#lsum{font-size:12px}
+.rkt{display:inline-flex;align-items:center;gap:2px;cursor:pointer;user-select:none;font-weight:bold}
+#lwrap{flex:1;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:#2b3a55;color:#fff;font-weight:normal;padding:5px 6px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none;z-index:1}
+th:hover{background:#3a4c6d}
+th.nos{cursor:default}
+td{border-bottom:1px solid #e6e8ec;padding:5px 6px;vertical-align:top}
+tr.r-done td{color:#888;background:#fafafa}
+tr.r-work td{background:#f3f9f4}
+td.c-text,td.c-ans{white-space:pre-wrap;word-break:break-all;min-width:180px;max-width:360px}
+td.c-no{white-space:nowrap}
+.jump{cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+.jump:hover .bd{outline:2px solid #2b6fd6;outline-offset:1px}
+.pill{display:inline-block;padding:0 7px;border-radius:9px;font-size:11.5px;white-space:nowrap}
+.p0{background:#fde3e6;color:#b0001a;font-weight:bold}
+.p1{background:#dff2e4;color:#1d6b37;font-weight:bold}
+.p2{background:#eceef1;color:#777}
+.am{margin:0 0 4px}
+.am:last-child{margin:0}
+.nores{padding:30px;text-align:center;color:#888}
+/* モーダル */
+.ov{position:fixed;inset:0;background:rgba(20,28,40,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+.md{background:#fff;border-radius:12px;padding:18px 22px;width:min(460px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.md h3{margin:0 0 10px;font-size:16px}
+.md label{display:block;margin:8px 0}
+.md input[type=text],.md input:not([type]){width:100%;padding:5px 8px;border:1px solid #c4c9d2;border-radius:6px;margin-top:3px}
+.md .roles label{display:flex;gap:6px;align-items:center;border:1.5px solid #d5d9e0;border-radius:8px;padding:6px 10px;cursor:pointer}
+.md .warn{color:#c00018;min-height:1em;margin:6px 0 0}
+.mf{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.md ul{padding-left:18px;margin:6px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b3a55;color:#fff;padding:8px 16px;border-radius:8px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+/* 記録表（印刷・PDF用） */
+#print{display:none}
+@media print{
+  html,body{height:auto;overflow:visible;display:block;background:#fff}
+  body>*:not(#print){display:none!important}
+  #print{display:block;font:7.8pt/1.4 "Yu Gothic","Meiryo",sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pr-head{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;margin-bottom:3mm}
+  .pr-head h1{font-size:14pt;margin:0 0 2mm;letter-spacing:.1em}
+  .pr-l{flex:1}
+  .pr-meta{border-collapse:collapse;width:100%}
+  .pr-stamp{width:auto!important}
+  .pr-meta th,.pr-meta td{border:0.6pt solid #000;padding:0.8mm 2mm;text-align:left;font-size:8pt}
+  .pr-meta th{background:#e8e8e8;font-weight:normal;white-space:nowrap}
+  .pr-stamp{border-collapse:collapse}
+  .pr-stamp th,.pr-stamp td{border:0.6pt solid #000;width:19mm;text-align:center;font-weight:normal;font-size:8pt}
+  .pr-stamp th{background:#e8e8e8;padding:0.5mm}
+  .pr-stamp td{height:17mm}
+  .pr-tb{border-collapse:collapse;width:100%;table-layout:fixed}
+  #print th{position:static;color:#000;cursor:default}
+  .pr-tb th,.pr-tb td{border:0.6pt solid #000;padding:1mm 1.3mm;vertical-align:top;overflow-wrap:anywhere;text-align:left}
+  .pr-tb{font-size:8.5pt}
+  .pr-tb .nw{white-space:nowrap}
+  .pr-tb td.c{font-size:7.8pt}
+  .pr-tb thead th{background:#e8e8e8;font-weight:bold;text-align:center;vertical-align:middle}
+  .pr-tb thead{display:table-header-group}
+  .pr-tb tr{break-inside:avoid}
+  .pr-tb td.c{text-align:center}
+  .pr-tb td.tx{white-space:pre-wrap}
+  .pr-tb .pm{padding:0.6mm 0;border-bottom:0.5pt dotted #777}
+  .pr-tb .pm:first-child{padding-top:0}
+  .pr-tb .pm:last-child{border-bottom:0;padding-bottom:0}
+  .pr-tb .pg{color:#666}
+  .pr-note{font-size:7pt;color:#333;margin:2mm 0 0}
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">DRレビュワー</span>
+  <button class="btn" id="b-proj">物件フォルダを開く</button>
+  <span id="projname"></span>
+  <span class="grp" id="tabs"><button class="btn on" data-view="dwg">図面</button><button class="btn" data-view="list">一覧</button></span>
+  <span id="dwgbar" style="display:contents">
+    <select id="dwgsel" title="図面を選ぶ"></select>
+    <span class="grp"><button class="btn" id="pgprev" title="前のページ">◀</button><button class="btn" id="pginfo" disabled style="opacity:1">- / -</button><button class="btn" id="pgnext" title="次のページ">▶</button></span>
+    <span class="grp"><button class="btn" id="zout" title="縮小">－</button><button class="btn" id="zfit" title="全体を表示">全体</button><button class="btn" id="zin" title="拡大">＋</button></span>
+    <span class="grp" id="modes"><button class="btn on" data-mode="sel" title="選択・移動（空いた所をドラッグで図面を動かす）">選択</button><button class="btn" data-mode="pin" title="クリックした所に指摘ピンを立てる">● ピン</button><button class="btn" data-mode="rect" title="ドラッグで範囲を囲んで指摘する">▭ 範囲</button></span>
+    <select id="cardmode" title="カードの表示"><option value="auto">カード: 標準</option><option value="mini">カード: たたむ</option><option value="hide">カード: 隠す</option></select>
+  </span>
+  <span class="sp"></span>
+  <span id="stat"></span>
+  <button class="btn" id="b-user"></button>
+  <button class="btn" id="b-sync">共有: 未接続</button>
+</header>
+<main>
+  <section id="v-dwg">
+    <div id="scroller"><div id="stage"><canvas id="cv"></canvas><svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg><div id="cards"></div></div></div>
+    <div id="legend"></div>
+    <div id="empty"><div class="in" id="emptyin"></div></div>
+  </section>
+  <section id="v-list" hidden>
+    <div id="lbar">
+      <label class="ck"><input type="checkbox" id="f-undone"> 未完了だけ</label>
+      <span id="f-rank"></span>
+      <select id="f-dwg"></select>
+      <select id="f-by"></select>
+      <input type="search" id="f-q" placeholder="指摘・回答を検索">
+      <label class="ck"><input type="checkbox" id="f-all"> 回答をすべて表示</label>
+      <span class="sp"></span>
+      <span id="lsum"></span>
+      <button class="btn pri" id="b-print" title="会社の記録用に、表の形でPDFにします（A4横）">PDF出力（A4横）</button>
+    </div>
+    <div id="lwrap"></div>
+  </section>
+</main>
+<div id="toast"></div>
+<div id="print"></div>
+<style id="pr-page"></style>
+<script>
+'use strict';
+/* =========================================================
+   DRレビュワー V3（V2＋記録表のPDF出力 A4横）
+   ・物件フォルダ（図面PDF＋dr_data）を開き、図面にピン／範囲で指摘を書く
+   ・チェッカー（赤）が指摘、設計担当（青）が回答
+   ・各自が dr_data/u_名前_端末.json にだけ書き、全員分を5秒ごとに読んで合わせる
+   ========================================================= */
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>Date.now();
+const uid=()=>now().toString(36)+Math.random().toString(36).slice(2,8);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const z2=n=>String(n).padStart(2,'0');
+const fmtT=t=>{if(!t)return'';const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+z2(d.getHours())+':'+z2(d.getMinutes());};
+const fmtTF=t=>{if(!t)return'';const d=new Date(t);return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' '+z2(d.getHours())+':'+z2(d.getMinutes());};
+const line1=s=>String(s||'').split('\n')[0];
+// c=線・枠の色（図面の上で見える色） f=ピンの塗り st=ピンの縁 tx=ピンの文字
+const RANK={A:{lb:'不適合',c:'#d0021b',f:'#d0021b',st:'#fff',tx:'#fff'},B:{lb:'重大',c:'#ff7a00',f:'#ff7a00',st:'#fff',tx:'#fff'},C:{lb:'修正',c:'#e0b000',f:'#ffd800',st:'#a07f00',tx:'#3a2c00'},D:{lb:'助言',c:'#666',f:'#fff',st:'#555',tx:'#333'}};
+const RANK_DESC={A:'不適合',B:'重大（Aにつながる可能性）',C:'修正（確認して提出）',D:'助言（修正までは求めない）'};
+const ROLE={chk:'チェッカー',des:'設計担当'};
+const STATE=['未対応','担当対応済','完了'];
+const CARD_W=256;
+
+/* ---------- 利用者 ---------- */
+const UKEY='dr-user';
+let USER={name:'',role:'chk',dev:''};
+try{Object.assign(USER,JSON.parse(localStorage.getItem(UKEY)||'{}'));}catch(e){}
+if(!USER.dev){USER.dev=Math.random().toString(36).slice(2,6);}
+function saveUser(){try{localStorage.setItem(UKEY,JSON.stringify(USER));}catch(e){}}
+saveUser();
+const isChk=()=>USER.role==='chk';
+
+/* ---------- データ ---------- */
+let TH={};      // 指摘スレッド id -> thread
+let TOMB={};    // 削除済み id -> 時刻
+let NOMAX=0;    // これまでに使った最大の番号（削除しても番号を使い回さない）
+let PEOPLE={};  // 名前 -> 役割（共有ファイルから）
+const CORE=['no','dwg','page','kind','x','y','w','h','rank','text','et'];
+
+function mergeIn(R,RT,rmax){
+  let ch=false;
+  if((rmax||0)>NOMAX){NOMAX=rmax;}
+  Object.keys(RT||{}).forEach(k=>{if(RT[k]>(TOMB[k]||0)){TOMB[k]=RT[k];ch=true;}});
+  Object.keys(R||{}).forEach(id=>{
+    if(TOMB[id])return;
+    const r=R[id],l=TH[id];
+    if(!l){TH[id]=clone(r);ch=true;return;}
+    if((r.ct||0)>(l.ct||0)){CORE.forEach(f=>{l[f]=r[f];});l.ct=r.ct;ch=true;}
+    ['pos','done','work'].forEach(g=>{if(r[g]&&(!l[g]||(r[g].t||0)>(l[g].t||0))){l[g]=clone(r[g]);ch=true;}});
+    l.msgs=l.msgs||{};
+    Object.keys(r.msgs||{}).forEach(mid=>{
+      if(TOMB[mid])return;
+      const m=r.msgs[mid],lm=l.msgs[mid];
+      if(!lm||(m.et||m.t)>(lm.et||lm.t)){l.msgs[mid]=clone(m);ch=true;}
+    });
+  });
+  Object.keys(TH).forEach(id=>{
+    if(TOMB[id]){delete TH[id];ch=true;return;}
+    const ms=TH[id].msgs||{};
+    Object.keys(ms).forEach(mid=>{if(TOMB[mid]){delete ms[mid];ch=true;}});
+  });
+  Object.values(TH).forEach(t=>{if(t.no>NOMAX)NOMAX=t.no;});
+  return ch;
+}
+// 同時に作って番号が重なったときは、作った本人の側で新しい番号に振り直す
+function fixNumbers(){
+  const arr=Object.values(TH).sort((a,b)=>(a.t-b.t)||(a.id<b.id?-1:1));
+  const seen=new Set();let ch=false;
+  arr.forEach(t=>{
+    if(seen.has(t.no)){
+      if(t.by===USER.name&&t.dev===USER.dev){t.no=++NOMAX;t.ct=now();ch=true;seen.add(t.no);}
+    }else seen.add(t.no);
+  });
+  if(ch)scheduleWrite();
+  return ch;
+}
+function nextNo(){Object.values(TH).forEach(t=>{if(t.no>NOMAX)NOMAX=t.no;});return ++NOMAX;}
+const msgsOf=t=>Object.values(t.msgs||{}).sort((a,b)=>a.t-b.t);
+const stateOf=t=>t.done&&t.done.v?2:(t.work&&t.work.v?1:0);
+
+/* ---------- 画面の状態 ---------- */
+const UI={view:'dwg',dwg:null,page:1,scale:1,fit:true,mode:'sel',cardMode:'auto',cs:{},open:null,front:null,flash:null,
+  draft:null,edit:null,drafts:{},arm:null,
+  sort:{k:'def',d:1},f:{undone:false,rank:{A:true,B:true,C:true,D:true},dwg:'',by:'',q:'',all:false}};
+let PG={w:0,h:0,mx:0,my:0};
+let DRAG=null;
+const uiKey=()=>'dr-ui:'+(ROOT?ROOT.name:'');
+function loadUiProj(){try{const o=JSON.parse(localStorage.getItem(uiKey())||'{}');UI.dwg=o.dwg||null;UI.page=o.page||1;UI.cs=o.cs||{};UI.cardMode=o.cardMode||'auto';}catch(e){}$('#cardmode').value=UI.cardMode;}
+function saveUiProj(){if(!ROOT)return;try{localStorage.setItem(uiKey(),JSON.stringify({dwg:UI.dwg,page:UI.page,cs:UI.cs,cardMode:UI.cardMode}));}catch(e){}}
+
+/* ---------- 共有フォルダ ---------- */
+let ROOT=null,DIR=null,DWGS=[],FSTAT={};
+const DOCS={};
+const SYNC={busy:false,timer:0,last:0,err:'',needPerm:false,h:null,users:{}};
+const SUPPORT=()=>typeof window.showDirectoryPicker==='function';
+const OWN=()=>'u_'+USER.name.replace(/[\\\/:*?"<>|\s]/g,'_')+'_'+USER.dev+'.json';
+const idbOpen=()=>new Promise((res,rej)=>{const r=indexedDB.open('dr-reviewer',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const idbGet=async k=>{const d=await idbOpen();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});};
+const idbSet=async(k,v)=>{const d=await idbOpen();return new Promise((res,rej)=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});};
+
+function ownDoc(){return {v:1,app:'dr-reviewer',user:USER.name,role:USER.role,dev:USER.dev,savedAt:now(),nomax:NOMAX,th:TH,tomb:TOMB};}
+let wTimer=0,writing=false,wDirty=false;
+function scheduleWrite(){if(!DIR||!USER.name)return;wDirty=true;clearTimeout(wTimer);wTimer=setTimeout(flushWrite,400);}
+async function flushWrite(){
+  if(!DIR||!USER.name)return;
+  if(writing){wTimer=setTimeout(flushWrite,300);return;}
+  writing=true;wDirty=false;
+  try{
+    const name=OWN();
+    const fh=await DIR.getFileHandle(name,{create:true});
+    const w=await fh.createWritable();await w.write(JSON.stringify(ownDoc()));await w.close();
+    const f=await fh.getFile();FSTAT[name]=f.lastModified+':'+f.size;
+    SYNC.err='';
+  }catch(e){SYNC.err='保存に失敗しました: '+(e&&e.message||e);wDirty=true;}
+  writing=false;updateSync();
+}
+async function scanPdfs(root){
+  const out=[];
+  for await(const [n,h] of root.entries()){
+    if(h.kind==='file'&&/\.pdf$/i.test(n))out.push({key:n,name:n,h});
+    else if(h.kind==='directory'&&n!=='dr_data'&&!n.startsWith('.')){
+      try{for await(const [n2,h2] of h.entries()){if(h2.kind==='file'&&/\.pdf$/i.test(n2))out.push({key:n+'/'+n2,name:n2,h:h2});}}catch(e){}
+    }
+  }
+  out.sort((a,b)=>a.key.localeCompare(b.key,'ja',{numeric:true}));
+  return out;
+}
+async function poll(){
+  if(!DIR||SYNC.busy)return;
+  SYNC.busy=true;
+  try{
+    let ch=false;
+    for await(const [n,h] of DIR.entries()){
+      if(h.kind!=='file'||!/^u_.*\.json$/.test(n))continue;
+      const f=await h.getFile(),k=f.lastModified+':'+f.size;
+      if(FSTAT[n]===k)continue;
+      let d;try{d=JSON.parse(await f.text());}catch(e){continue;}
+      FSTAT[n]=k;
+      if(d.user){PEOPLE[d.user]=d.role;SYNC.users[n]={user:d.user,role:d.role,savedAt:d.savedAt||0};}
+      if(mergeIn(d.th,d.tomb,d.nomax))ch=true;
+    }
+    if(fixNumbers())ch=true;
+    if(USER.name&&!FSTAT[OWN()])scheduleWrite();
+    if(ROOT){
+      const nd=await scanPdfs(ROOT);
+      if(nd.map(d=>d.key).join('|')!==DWGS.map(d=>d.key).join('|')){DWGS=nd;ch=true;if(!UI.dwg&&DWGS.length)openDwg(DWGS[0].key,1);}
+    }
+    SYNC.last=now();SYNC.err='';
+    if(ch)refresh();
+  }catch(e){SYNC.err='共有フォルダを読めません: '+(e&&e.message||e);}
+  SYNC.busy=false;updateSync();
+}
+async function useRoot(h){
+  if(h.name==='dr_data'){toast('「dr_data」ではなく、その1つ上の物件フォルダを選んでください。');return;}
+  ROOT=h;SYNC.h=h;SYNC.needPerm=false;SYNC.err='';
+  DIR=await h.getDirectoryHandle('dr_data',{create:true});
+  TH={};TOMB={};NOMAX=0;FSTAT={};PEOPLE={};SYNC.users={};
+  Object.keys(DOCS).forEach(k=>delete DOCS[k]);
+  UI.open=null;UI.draft=null;UI.edit=null;
+  loadUiProj();
+  DWGS=await scanPdfs(h);
+  try{await idbSet('root',h);}catch(e){}
+  if(!USER.name)userDialog(true);
+  await poll();
+  if(!SYNC.timer)SYNC.timer=setInterval(poll,5000);
+  $('#projname').textContent=h.name;$('#projname').title='物件フォルダ: '+h.name;
+  if(DWGS.length){const k=DWGS.some(d=>d.key===UI.dwg)?UI.dwg:DWGS[0].key;UI.dwg=null;await openDwg(k,UI.page||1);}
+  else{UI.dwg=null;}
+  refresh();updateSync();
+}
+/* 開き方の案内（Teams・OneDriveのWeb画面・メールのプレビューなどから開くとフォルダを選べない） */
+const WEB=/^https?:$/.test(location.protocol)&&!/sharepoint\.com$|teams\.|outlook\./i.test(location.hostname);
+const OPEN_HELP=WEB?`<ol>
+<li><b>エクスプローラー</b>（Macは Finder）で、自分のPCに同期されている共有フォルダ（OneDrive・Box など）があることを確認します。<br><span class="sub">見つからないときは、OneDriveのWeb画面で共有フォルダを開き「ショートカットを追加」（または「同期」）を押すと、エクスプローラーに出てきます。</span></li>
+<li>このページを <b>Google Chrome か Microsoft Edge</b> で開きます（Safari・Firefox・スマホ・iPadでは使えません）。</li>
+<li>「物件フォルダを開く」で、同期されている物件フォルダを選びます。</li>
+</ol>`:`<ol>
+<li><b>エクスプローラー</b>で、自分のPCに同期されている共有フォルダを開きます。<br><span class="sub">見つからないときは、OneDriveのWeb画面で共有フォルダを開き「ショートカットを追加」（または「同期」）を押すと、エクスプローラーに出てきます。</span></li>
+<li>このHTMLファイルを<b>右クリック →「プログラムから開く」→ Google Chrome か Microsoft Edge</b> で開きます。</li>
+<li>ブラウザのアドレス欄が <b>file:///C:/…</b> で始まっていれば正しい開き方です。<br><span class="sub">https://…（sharepoint.com など）で始まっているときは、Web画面から開いているため使えません。</span></li>
+</ol>`;
+function badOpening(){
+  if(location.protocol!=='file:'&&!WEB)return true;
+  try{if(window.self!==window.top)return true;}catch(e){return true;}
+  return false;
+}
+function openHelp(reason){
+  modal({title:'この開き方では物件フォルダを開けません',cancel:false,okText:'閉じる',
+    body:`<p>${esc(reason||'Teams、OneDriveのWeb画面、メールのプレビューなどから開くと、安全のためフォルダを選べません。')}</p><p>次の手順で開き直してください。</p>${OPEN_HELP}`});
+}
+async function pickProject(){
+  if(!SUPPORT()){
+    if(badOpening()){openHelp();return;}
+    modal({title:'このブラウザでは使えません',cancel:false,okText:'閉じる',body:'<p>フォルダの読み書きができるのは Google Chrome と Microsoft Edge です。どちらかで'+(WEB?'このページ':'このHTMLファイル')+'を開いてください。</p>'+OPEN_HELP});return;
+  }
+  try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'dr-reviewer'});await useRoot(h);}
+  catch(e){
+    if(e&&e.name==='AbortError')return;
+    const msg=String(e&&e.message||e);
+    if(e&&e.name==='SecurityError'||/sandbox/i.test(msg)){openHelp();return;}
+    SYNC.err='開けませんでした: '+msg;updateSync();toast(SYNC.err);
+  }
+}
+async function reconnect(){
+  try{
+    const h=SYNC.h;const p=h.requestPermission?await h.requestPermission({mode:'readwrite'}):'granted';
+    if(p==='granted')await useRoot(h);else toast('フォルダへのアクセスが許可されませんでした。');
+  }catch(e){toast('再接続できませんでした: '+(e&&e.message||e));}
+}
+async function restoreRoot(){
+  if(!SUPPORT())return;
+  try{
+    const h=await idbGet('root');if(!h)return;
+    SYNC.h=h;
+    const p=h.queryPermission?await h.queryPermission({mode:'readwrite'}):'granted';
+    if(p==='granted')await useRoot(h);else{SYNC.needPerm=true;refresh();}
+  }catch(e){}
+  updateSync();
+}
+function updateSync(){
+  const b=$('#b-sync');
+  let tx,c='',ti='';
+  if(!SUPPORT()){tx='共有: Chrome/Edgeで開いてください';}
+  else if(DIR){tx=SYNC.err?'共有エラー':'共有中 ●';c=SYNC.err?'syncng':'syncok';ti=SYNC.err||('最終同期 '+(SYNC.last?fmtT(SYNC.last):'—'));}
+  else if(SYNC.needPerm){tx='物件フォルダに再接続';c='syncng';ti='ブラウザを開き直したため、フォルダへのアクセス許可が必要です。';}
+  else{tx='共有: 未接続';ti='物件フォルダを開くと、全員の書き込みがまとまります。';}
+  b.textContent=tx;b.className='btn '+c;b.title=ti;
+  const u=$('#b-user');
+  u.innerHTML=USER.name?`<span class="${USER.role==='chk'?'n-chk':'n-des'}">${esc(USER.name)}</span> <span class="lbl">${ROLE[USER.role]}</span>`:'名前を設定';
+}
+function syncDialog(){
+  if(!DIR&&SYNC.needPerm){reconnect();return;}
+  if(!DIR){pickProject();return;}
+  const us=Object.values(SYNC.users).sort((a,b)=>b.savedAt-a.savedAt);
+  const {ov}=modal({title:'共有の状態',cancel:false,okText:'閉じる',body:`<p>物件フォルダ: <b>${esc(ROOT.name)}</b><br>最終同期: ${SYNC.last?fmtT(SYNC.last):'—'}</p>${SYNC.err?`<p class="warn">${esc(SYNC.err)}</p>`:''}<p class="sub">この物件に書き込んだ人</p><ul>${us.length?us.map(u=>`<li><span class="${u.role==='chk'?'n-chk':'n-des'}">${esc(u.user)}</span>（${ROLE[u.role]||''}・最終保存 ${fmtT(u.savedAt)}）</li>`).join(''):'<li>まだいません</li>'}</ul><p><button class="btn" data-s="now">今すぐ同期</button></p><p class="sub">データは物件フォルダの中の「dr_data」フォルダに、1人1ファイルで保存しています。</p>`});
+  ov.addEventListener('click',async e=>{if(e.target.closest('[data-s=now]')){await poll();toast('同期しました');}});
+}
+
+/* ---------- PDF ---------- */
+let PDF_OK=false;
+async function setupPdf(){
+  if(!window.pdfjsLib){return;}
+  try{const r=await fetch(CDN+'pdf.worker.min.js');if(!r.ok)throw 0;const tx=await r.text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([tx],{type:'text/javascript'}));}
+  catch(e){pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.worker.min.js';}
+  PDF_OK=true;
+}
+const pdfReady=setupPdf();
+async function openDwg(key,page,opts){
+  await pdfReady;
+  if(!PDF_OK){toast('PDFを表示する部品を読み込めませんでした。インターネットにつながっているか確認してください。');return false;}
+  const d=DWGS.find(x=>x.key===key);
+  if(!d){toast('図面が見つかりません: '+key);return false;}
+  try{
+    if(!DOCS[key]){
+      const buf=await (await d.h.getFile()).arrayBuffer();
+      DOCS[key]=await pdfjsLib.getDocument({data:buf,cMapUrl:CDN+'cmaps/',cMapPacked:true,standardFontDataUrl:CDN+'standard_fonts/'}).promise;
+    }
+  }catch(e){toast('PDFを開けませんでした: '+key);return false;}
+  const same=UI.dwg===key&&UI.page===page;
+  if(UI.dwg!==key){UI.fit=true;}
+  if(!same){UI.draft=null;UI.edit=null;}
+  UI.dwg=key;UI.page=Math.min(Math.max(1,page||1),DOCS[key].numPages);
+  saveUiProj();
+  if(same&&PG.w&&opts&&opts.center){drawOverlay();centerOn(opts.center.x,opts.center.y);refresh();return true;}
+  await renderPage(opts||{centerPage:true});
+  refresh();
+  return true;
+}
+let RT=null,RSEQ=0;
+async function renderPage(opts){
+  opts=opts||{};
+  const doc=DOCS[UI.dwg];if(!doc)return;
+  const seq=++RSEQ;
+  const pg=await doc.getPage(UI.page);if(seq!==RSEQ)return;
+  const v1=pg.getViewport({scale:1});
+  const sc=$('#scroller');
+  if(UI.fit){
+    const aw=Math.max(sc.clientWidth*0.55,sc.clientWidth-2*280-30),ah=Math.max(sc.clientHeight*0.6,sc.clientHeight-2*60-20);
+    UI.scale=Math.max(0.05,Math.min(aw/v1.width,ah/v1.height));
+  }
+  const vp=pg.getViewport({scale:UI.scale});
+  PG.w=vp.width;PG.h=vp.height;PG.mx=Math.max(280,PG.w*0.15);PG.my=Math.max(60,PG.h*0.06);
+  let dpr=Math.min(window.devicePixelRatio||1,2);const maxPx=24e6;
+  if(PG.w*PG.h*dpr*dpr>maxPx)dpr=Math.sqrt(maxPx/(PG.w*PG.h));
+  const cv=document.createElement('canvas');cv.width=Math.floor(PG.w*dpr);cv.height=Math.floor(PG.h*dpr);
+  if(RT){try{RT.cancel();}catch(e){}}
+  layoutStage();
+  if(opts.anchor){const a=opts.anchor;sc.scrollLeft=PG.mx+a.px*PG.w-a.ax;sc.scrollTop=PG.my+a.py*PG.h-a.ay;}
+  else if(opts.center)centerOn(opts.center.x,opts.center.y);
+  else if(opts.centerPage){sc.scrollLeft=PG.mx+PG.w/2-sc.clientWidth/2;sc.scrollTop=PG.my+PG.h/2-sc.clientHeight/2;}
+  drawOverlay();
+  updateNav();
+  const task=pg.render({canvasContext:cv.getContext('2d'),viewport:pg.getViewport({scale:UI.scale*dpr})});
+  RT=task;
+  try{await task.promise;}catch(e){return;}
+  if(seq!==RSEQ)return;
+  cv.id='cv';cv.style.left=PG.mx+'px';cv.style.top=PG.my+'px';cv.style.width=PG.w+'px';cv.style.height=PG.h+'px';
+  $('#cv').replaceWith(cv);
+}
+function layoutStage(){
+  const st=$('#stage'),W=PG.w+2*PG.mx,H=PG.h+2*PG.my;
+  st.style.width=W+'px';st.style.height=H+'px';
+  const cv=$('#cv');cv.style.left=PG.mx+'px';cv.style.top=PG.my+'px';cv.style.width=PG.w+'px';cv.style.height=PG.h+'px';
+  const ov=$('#ov');ov.setAttribute('width',W);ov.setAttribute('height',H);
+}
+function centerOn(x,y){const sc=$('#scroller');sc.scrollLeft=PG.mx+x*PG.w-sc.clientWidth/2+60;sc.scrollTop=PG.my+y*PG.h-sc.clientHeight/2+40;}
+function setZoom(ns,cx,cy){
+  if(!DOCS[UI.dwg])return;
+  const sc=$('#scroller'),r=sc.getBoundingClientRect();
+  const ax=cx==null?sc.clientWidth/2:cx-r.left,ay=cy==null?sc.clientHeight/2:cy-r.top;
+  const px=(sc.scrollLeft+ax-PG.mx)/PG.w,py=(sc.scrollTop+ay-PG.my)/PG.h;
+  UI.fit=false;UI.scale=Math.min(8,Math.max(0.05,ns));
+  renderPage({anchor:{px,py,ax,ay}});
+}
+function updateNav(){
+  const doc=DOCS[UI.dwg],n=doc?doc.numPages:0;
+  $('#pginfo').textContent=n?(UI.page+' / '+n):'- / -';
+  $('#pgprev').disabled=!n||UI.page<=1;$('#pgnext').disabled=!n||UI.page>=n;
+  $('#zfit').classList.toggle('on',UI.fit);
+}
+
+/* ---------- 図面上の表示（ピン・範囲・カード） ---------- */
+const P=(x,y)=>[PG.mx+x*PG.w,PG.my+y*PG.h];
+function cardState(t){
+  if(UI.open===t.id)return 'open';
+  if(UI.cardMode==='hide')return 'hide';
+  if(UI.cs[t.id])return UI.cs[t.id];
+  if(UI.cardMode==='mini')return 'mini';
+  return stateOf(t)===2?'mini':'norm';
+}
+function badge(t){return `<span class="bd k${t.rank}" title="${esc(t.rank+' '+RANK_DESC[t.rank])}">${t.no}</span>`;}
+function ckHTML(kind,t){
+  const f=t[kind]||{},v=!!f.v;
+  const can=kind==='done'?isChk():!isChk();
+  const who=f.by?`${v?'':'外した: '}${f.by}（${fmtT(f.t)}）`:'';
+  const ti=(kind==='done'?'完了（チェッカーが付けます）':'担当対応済（設計担当が付けます）')+(who?'\n'+who:'');
+  return `<label class="ck${can?'':' dis'}${v?' on':''}" title="${esc(ti)}"><input type="checkbox" data-a="${kind}" ${v?'checked':''} ${can?'':'disabled'}>${kind==='done'?'完了':'担当'}</label>`;
+}
+function taHTML(key,ph){return `<textarea data-f="${esc(key)}" placeholder="${esc(ph)}">${esc(UI.drafts[key]||'')}</textarea>`;}
+function rankSel(cur){return `<div class="rsel">${'ABCD'.split('').map(k=>`<label class="k${k}${cur===k?' sel':''}" title="${esc(RANK_DESC[k])}"><input type="radio" name="rk" value="${k}" data-a="rank" ${cur===k?'checked':''}><b>${k}</b><br>${RANK[k].lb}</label>`).join('')}</div>`;}
+function msgBox(t,m,isLast,st){
+  const mine=m.by===USER.name;
+  const editing=UI.edit&&UI.edit.mid===m.id;
+  let h=`<div class="box b-${m.role}"><div class="ah"><span class="n-${m.role}">${esc(m.by)}</span><span class="tm">${fmtT(m.t)}${m.et?'（編集）':''}</span><span class="sp"></span>${isLast?ckHTML('work',t):''}</div>`;
+  if(editing){h+=taHTML('e:'+m.id,'回答を編集')+`<div class="acts"><button class="btn sm" data-a="cancel">取消</button><button class="btn sm pri" data-a="savemsg" data-m="${m.id}">保存</button></div>`;}
+  else{
+    h+=`<div class="tx">${esc(m.text)}</div>`;
+    if(st==='open'&&mine)h+=`<div class="acts"><button class="btn sm" data-a="editmsg" data-m="${m.id}">編集</button><button class="btn sm danger" data-a="delmsg" data-m="${m.id}">${UI.arm==='m:'+m.id?'もう一度で削除':'削除'}</button></div>`;
+  }
+  return h+'</div>';
+}
+function cardHTML(t,st){
+  const R=RANK[t.rank],ms=msgsOf(t),mine=t.by===USER.name,s=stateOf(t);
+  const editing=UI.edit&&UI.edit.id===t.id&&!UI.edit.mid;
+  let h=`<div class="box b-${t.role}"><div class="ch" data-drag>${badge(t)}<span class="n-${t.role}">${esc(t.by)}</span><span class="rk t${t.rank}">${t.rank} ${R.lb}</span><span class="sp"></span>${st==='mini'&&t.work&&t.work.v&&s<2?'<span class="mk" title="担当対応済">担当✓</span>':''}${ckHTML('done',t)}<button class="ib" data-a="tog" title="${st==='mini'?'広げる':'たたむ'}">${st==='mini'?'▸':'▾'}</button></div>`;
+  if(editing){h+=rankSel(UI.edit.rank)+taHTML('e:'+t.id,'指摘の内容')+`<div class="acts"><button class="btn sm" data-a="cancel">取消</button><button class="btn sm pri" data-a="savethr">保存</button></div>`;}
+  else{
+    h+=`<div class="tx">${esc(st==='mini'?line1(t.text):t.text)}</div>`;
+    if(st==='open'){h+=`<div class="ah"><span class="tm">${fmtTF(t.t)}${t.et?'（編集）':''}・${esc(t.dwg)} p.${t.page}</span></div>`;
+      if(mine)h+=`<div class="acts"><button class="btn sm" data-a="editthr">編集</button><button class="btn sm danger" data-a="delthr">${UI.arm==='t:'+t.id?'もう一度で削除':'指摘を削除'}</button></div>`;}
+  }
+  h+='</div>';
+  if(st==='mini'){
+    if(ms.length){const l=ms[ms.length-1];h+=`<div class="tx" style="padding:0 6px 2px;color:#555">↳ <span class="n-${l.role}">${esc(l.by)}</span>: ${esc(line1(l.text))}</div>`;}
+  }else if(st==='norm'){
+    if(ms.length>1)h+=`<button class="more" data-a="open">これまでのやり取り（全${ms.length}件）を見る</button>`;
+    if(ms.length)h+=msgBox(t,ms[ms.length-1],true,st);
+    else h+=`<div class="box b-wait"><div class="ah"><span>回答待ち</span><span class="sp"></span>${ckHTML('work',t)}</div></div>`;
+    h+=`<button class="more" data-a="open">返信する</button>`;
+  }else{
+    ms.forEach((m,i)=>{h+=msgBox(t,m,i===ms.length-1,st);});
+    if(!ms.length)h+=`<div class="box b-wait"><div class="ah"><span>回答待ち</span><span class="sp"></span>${ckHTML('work',t)}</div></div>`;
+    h+=taHTML('r:'+t.id,isChk()?'返信（Ctrl+Enterで送信）':'回答（Ctrl+Enterで送信）')+`<div class="acts"><button class="btn sm" data-a="close">閉じる</button><button class="btn sm pri" data-a="reply">送信</button></div>`;
+  }
+  return h;
+}
+function draftHTML(d){
+  return `<div class="box b-chk"><div class="ch" data-drag><span class="bd k${d.rank}">新</span><span class="n-chk">${esc(USER.name)}</span><span class="rk">新しい指摘</span></div>${rankSel(d.rank)}${taHTML('new','指摘の内容（Ctrl+Enterで登録）')}<div class="acts"><button class="btn sm" data-a="cancelnew">取消</button><button class="btn sm pri" data-a="create">登録</button></div></div>`;
+}
+function pinSVG(t,x,y,draft){
+  const R=RANK[t.rank],c=R.c,s=t.rank==='A'?13:11,no=draft?'新':String(t.no);
+  const fs=no.length>=3?9:11;
+  let g='';
+  if(t.rank==='A'){
+    const k=s+3;
+    g+=`<path d="M${x},${y-k}L${x+k},${y}L${x},${y+k}L${x-k},${y}Z" fill="${c}" stroke="#fff" stroke-width="1.6"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" fill="#fff">!</text>`;
+    const tw=no.length*7+8;
+    g+=`<rect x="${x+k-2}" y="${y-k-6}" width="${tw}" height="15" rx="4" fill="${c}" stroke="#fff" stroke-width="1.2"/><text x="${x+k-2+tw/2}" y="${y-k+5}" text-anchor="middle" font-size="11" fill="#fff">${esc(no)}</text>`;
+  }else if(t.rank==='D'){
+    g+=`<circle cx="${x}" cy="${y}" r="${s}" fill="${R.f}" stroke="${R.st}" stroke-width="2.2"/><text x="${x}" y="${y+fs*0.36}" text-anchor="middle" font-size="${fs}" fill="${R.tx}">${esc(no)}</text>`;
+  }else{
+    g+=`<circle cx="${x}" cy="${y}" r="${s}" fill="${R.f}" stroke="${R.st}" stroke-width="${t.rank==='C'?1.4:1.6}"/><text x="${x}" y="${y+fs*0.36}" text-anchor="middle" font-size="${fs}" fill="${R.tx}">${esc(no)}</text>`;
+  }
+  if(!draft&&t.work&&t.work.v&&!(t.done&&t.done.v)){
+    const bx=x-s-1,by=y-s-1;
+    g+=`<circle cx="${bx}" cy="${by}" r="6.5" fill="#2e9a52" stroke="#fff" stroke-width="1.2"/><path d="M${bx-3.2},${by}l2.2,2.4l4,-4.6" stroke="#fff" stroke-width="1.8" fill="none"/>`;
+  }
+  return g;
+}
+function nearestOnRect(px,py,r){const x=Math.max(r.l,Math.min(px,r.l+r.w)),y=Math.max(r.t,Math.min(py,r.t+r.h));return [x,y];}
+function drawOverlay(){
+  if(DRAG){DRAG.pending=true;return;}
+  const svg=$('#ov'),cards=$('#cards');
+  if(!DOCS[UI.dwg]||!PG.w){svg.innerHTML='';cards.innerHTML='';return;}
+  const ae=document.activeElement;let foc=null;
+  if(ae&&ae.dataset&&ae.dataset.f&&ae.closest('#cards'))foc={f:ae.dataset.f,s:ae.selectionStart,e:ae.selectionEnd};
+  const W=PG.w+2*PG.mx,H=PG.h+2*PG.my;
+  const ts=Object.values(TH).filter(t=>t.dwg===UI.dwg&&t.page===UI.page).sort((a,b)=>a.no-b.no);
+  // カード
+  let hc='';const items=[];
+  ts.forEach(t=>{
+    const st=cardState(t);
+    if(st==='hide')return;
+    const pos=t.pos||{x:t.x+0.02,y:t.y+0.02};
+    let l=PG.mx+pos.x*PG.w,tp=PG.my+pos.y*PG.h;
+    const cw=st==='open'?290:CARD_W;
+    l=Math.max(0,Math.min(W-cw,l));tp=Math.max(0,Math.min(H-30,tp));
+    const cls=['card','st-'+st];if(UI.front===t.id)cls.push('front');if(stateOf(t)===2)cls.push('done-card');
+    hc+=`<div class="${cls.join(' ')}" data-id="${t.id}" style="left:${l}px;top:${tp}px">${cardHTML(t,st)}</div>`;
+    items.push(t.id);
+  });
+  const d=UI.draft;
+  if(d&&d.dwg===UI.dwg&&d.page===UI.page){
+    let l=PG.mx+d.pos.x*PG.w,tp=PG.my+d.pos.y*PG.h;l=Math.max(0,Math.min(W-290,l));tp=Math.max(0,Math.min(H-30,tp));
+    hc+=`<div class="card draft" data-id="__draft" style="left:${l}px;top:${tp}px">${draftHTML(d)}</div>`;
+  }
+  cards.innerHTML=hc;
+  // 線・範囲・ピン
+  let sl='',sr='',sp='';
+  const lineFor=(id,ax,ay)=>{
+    const el=cards.querySelector(`.card[data-id="${id}"]`);if(!el)return'';
+    const r={l:el.offsetLeft,t:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight};
+    const [bx,by]=nearestOnRect(ax,ay,r);
+    return `<line data-l="${id}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"`;
+  };
+  ts.forEach(t=>{
+    const c=RANK[t.rank].c,done=stateOf(t)===2;
+    const [x,y]=P(t.x,t.y);
+    const op=done?' opacity="0.35"':'';
+    if(t.kind==='rect'){const [x2,y2]=P(t.x+t.w,t.y+t.h);sr+=`<rect data-r="${t.id}" x="${x}" y="${y}" width="${x2-x}" height="${y2-y}" fill="${c}" fill-opacity="0.07" stroke="${c}" stroke-width="2.2"${op}/>`;}
+    const ln=lineFor(t.id,x,y);
+    if(ln)sl+=ln+` stroke="${c}" stroke-width="1.6"${op}/>`;
+    sp+=`<g class="pin${t.by===USER.name?' mine':''}${UI.flash===t.id?' flash':''}" data-pin="${t.id}"${op}>${pinSVG(t,x,y)}</g>`;
+  });
+  if(d&&d.dwg===UI.dwg&&d.page===UI.page){
+    const c=RANK[d.rank].c,[x,y]=P(d.x,d.y);
+    if(d.kind==='rect'){const [x2,y2]=P(d.x+d.w,d.y+d.h);sr+=`<rect x="${x}" y="${y}" width="${x2-x}" height="${y2-y}" fill="${c}" fill-opacity="0.07" stroke="${c}" stroke-width="2.2" stroke-dasharray="6 4"/>`;}
+    const ln=lineFor('__draft',x,y);if(ln)sl+=ln+` stroke="${c}" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+    sp+=`<g>${pinSVG(d,x,y,true)}</g>`;
+  }
+  svg.innerHTML=sr+sl+sp+'<rect id="tmprect" fill="none" stroke="#2b6fd6" stroke-width="2" stroke-dasharray="6 4" width="0" height="0"/>';
+  if(foc){const n=cards.querySelector(`[data-f="${CSS.escape(foc.f)}"]`);if(n){n.focus();try{n.setSelectionRange(foc.s,foc.e);}catch(e){}}}
+}
+function updLine(id){
+  const ln=$('#ov').querySelector(`line[data-l="${id}"]`),el=$('#cards').querySelector(`.card[data-id="${id}"]`);
+  if(!ln||!el)return;
+  const ax=+ln.getAttribute('x1'),ay=+ln.getAttribute('y1');
+  const [bx,by]=nearestOnRect(ax,ay,{l:el.offsetLeft,t:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight});
+  ln.setAttribute('x2',bx);ln.setAttribute('y2',by);
+}
+
+/* ---------- 操作 ---------- */
+function changed(){scheduleWrite();refresh();}
+function refresh(){
+  if(UI.view==='dwg')drawOverlay();else renderList();
+  buildDwgSel();updateStat();updateNav();updateEmpty();updateModes();
+}
+function updateModes(){
+  document.querySelectorAll('#modes .btn').forEach(b=>{
+    b.classList.toggle('on',b.dataset.mode===UI.mode);
+    if(b.dataset.mode!=='sel'){b.disabled=!isChk()||!DOCS[UI.dwg];}
+  });
+  $('#stage').className=UI.mode==='sel'?'':'m-'+UI.mode;
+}
+function setMode(m){if(m!=='sel'&&!isChk()){toast('指摘を作れるのはチェッカーだけです。');return;}UI.mode=m;updateModes();}
+function buildDwgSel(){
+  const s=$('#dwgsel'),cnt={};
+  Object.values(TH).forEach(t=>{if(stateOf(t)<2)cnt[t.dwg]=(cnt[t.dwg]||0)+1;});
+  s.innerHTML=DWGS.length?DWGS.map(d=>`<option value="${esc(d.key)}">${esc(d.key)}${cnt[d.key]?`（未完了${cnt[d.key]}）`:''}</option>`).join(''):'<option value="">図面PDFがありません</option>';
+  s.value=UI.dwg||'';
+}
+function updateStat(){
+  const all=Object.values(TH),un=all.filter(t=>stateOf(t)<2);
+  const rc={};un.forEach(t=>rc[t.rank]=(rc[t.rank]||0)+1);
+  $('#stat').innerHTML=all.length?`未完了 <b>${un.length}</b> / ${all.length}件 ${'ABCD'.split('').filter(k=>rc[k]).map(k=>`<span class="chip r${k}" title="${RANK_DESC[k]}">${k} ${rc[k]}</span>`).join('')}`:'';
+}
+function updateEmpty(){
+  const e=$('#empty');let h='';
+  if(!ROOT&&badOpening()){
+    h=`<h2>この開き方では使えません</h2><p>Teams、OneDriveのWeb画面、メールのプレビューなどから開いているため、物件フォルダを選べません。次の手順で開き直してください。</p>${OPEN_HELP}`;
+  }else if(!ROOT){
+    h=`<h2>DRレビュワー</h2><p>図面PDFにピンを立てて、チェッカーと設計担当がやり取りするアプリです。</p><ol><li>物件ごとにフォルダを作り、図面のPDFを入れます（OneDriveの共有フォルダの中）。</li><li>上の「物件フォルダを開く」でそのフォルダを選びます。</li><li>最初に名前と役割（チェッカー／設計担当）を選びます。</li></ol><p class="sub">物件フォルダの中に「dr_data」フォルダができ、コメントは1人1ファイルで保存されます。全員が同じ物件フォルダを開くと、書き込みがまとまります。<br>Google Chrome か Microsoft Edge で開いてください。図面の表示にはインターネット接続が必要です。</p>${SYNC.needPerm?`<p><button class="btn pri" id="b-re">前回の物件フォルダ「${esc(SYNC.h&&SYNC.h.name||'')}」を開く</button></p>`:''}`;
+  }else if(!DWGS.length){
+    h=`<h2>図面PDFがありません</h2><p>物件フォルダ「${esc(ROOT.name)}」に図面のPDFを入れてください。フォルダの直下か、その中の1段下のフォルダ（例: 「図面」）にあるPDFを読み込みます。</p><p class="sub">入れると数秒で表示されます。</p>`;
+  }
+  e.style.display=h&&UI.view==='dwg'?'flex':'none';
+  if(h&&$('#emptyin').innerHTML!==h){$('#emptyin').innerHTML=h;const b=$('#b-re');if(b)b.onclick=reconnect;}
+  $('#legend').style.display=!h&&UI.view==='dwg'?'block':'none';
+}
+function legendHTML(){
+  const one=(k)=>{const t={rank:k,no:1};const s=`<svg width="44" height="30" viewBox="0 0 44 30">${pinSVG(t,16,17)}</svg>`;return `<div>${s}<b class="t${k}">${k}</b> ${RANK_DESC[k]}</div>`;};
+  return 'ABCD'.split('').map(one).join('')+`<div class="sub">緑の✓＝担当対応済　薄い表示＝完了</div>`;
+}
+$('#legend').innerHTML=legendHTML();
+
+function startDraft(o){
+  if(!USER.name){userDialog(true);return;}
+  const [px0,py]=P(o.x,o.y),px=o.kind==='rect'?px0+o.w*PG.w:px0;
+  let cx=px+34,cy=py+20;if(cx+300>PG.w+2*PG.mx)cx=px0-34-290;
+  UI.draft=Object.assign(o,{dwg:UI.dwg,page:UI.page,rank:(UI.draft&&UI.draft.rank)||'C',pos:{x:(cx-PG.mx)/PG.w,y:(cy-PG.my)/PG.h}});
+  UI.open=null;UI.edit=null;
+  drawOverlay();
+  const ta=$('#cards [data-f="new"]');if(ta)ta.focus();
+}
+function createFromDraft(){
+  const d=UI.draft;if(!d)return;
+  const text=(UI.drafts.new||'').trim();
+  if(!text){toast('指摘の内容を入力してください。');return;}
+  const t={id:uid(),no:nextNo(),dwg:d.dwg,page:d.page,kind:d.kind,x:d.x,y:d.y,w:d.w||0,h:d.h||0,rank:d.rank,text,
+    by:USER.name,role:USER.role,dev:USER.dev,t:now(),ct:now(),et:0,pos:Object.assign({t:now()},d.pos),
+    done:{v:false,by:'',t:0},work:{v:false,by:'',t:0},msgs:{}};
+  TH[t.id]=t;UI.draft=null;UI.drafts.new='';UI.open=t.id;UI.front=t.id;UI.mode='sel';
+  changed();
+}
+function sendReply(id){
+  const t=TH[id];if(!t)return;
+  const k='r:'+id,text=(UI.drafts[k]||'').trim();
+  if(!text){toast('返信の内容を入力してください。');return;}
+  if(!USER.name){userDialog(true);return;}
+  const m={id:uid(),by:USER.name,role:USER.role,text,t:now(),et:0};
+  t.msgs=t.msgs||{};t.msgs[m.id]=m;UI.drafts[k]='';
+  changed();
+}
+function setFlag(id,kind,v){
+  const t=TH[id];if(!t)return;
+  if(kind==='done'&&!isChk()){toast('完了はチェッカーが付けます。');refresh();return;}
+  if(kind==='work'&&isChk()){toast('担当対応済は設計担当が付けます。');refresh();return;}
+  t[kind]={v,by:USER.name,t:now()};
+  if(kind==='done'&&v&&UI.open===id)UI.open=null;
+  if(kind==='done')delete UI.cs[id];
+  changed();
+}
+function arm(key){UI.arm=key;refresh();setTimeout(()=>{if(UI.arm===key){UI.arm=null;refresh();}},3000);}
+function cardAction(a,id,btn){
+  const t=TH[id];
+  switch(a){
+    case 'tog':{const st=cardState(t);UI.cs[id]=st==='mini'?'norm':'mini';if(UI.open===id)UI.open=null;saveUiProj();break;}
+    case 'open':UI.open=id;UI.front=id;break;
+    case 'close':UI.open=null;UI.edit=null;break;
+    case 'reply':sendReply(id);return;
+    case 'editthr':UI.edit={id,rank:t.rank};UI.drafts['e:'+id]=t.text;break;
+    case 'savethr':{const tx=(UI.drafts['e:'+id]||'').trim();if(!tx){toast('内容が空です。');return;}t.text=tx;t.rank=UI.edit.rank;t.et=now();t.ct=now();UI.edit=null;changed();return;}
+    case 'delthr':if(UI.arm!=='t:'+id){arm('t:'+id);return;}TOMB[id]=now();delete TH[id];UI.open=null;UI.arm=null;changed();toast('指摘を削除しました。');return;
+    case 'editmsg':{const m=t.msgs[btn.dataset.m];UI.edit={id,mid:m.id};UI.drafts['e:'+m.id]=m.text;break;}
+    case 'savemsg':{const m=t.msgs[btn.dataset.m];const tx=(UI.drafts['e:'+m.id]||'').trim();if(!tx){toast('内容が空です。');return;}m.text=tx;m.et=now();UI.edit=null;changed();return;}
+    case 'delmsg':{const mid=btn.dataset.m;if(UI.arm!=='m:'+mid){arm('m:'+mid);return;}TOMB[mid]=now();delete t.msgs[mid];UI.arm=null;changed();return;}
+    case 'cancel':UI.edit=null;break;
+  }
+  refresh();
+}
+// カード内のクリック
+$('#cards').addEventListener('click',e=>{
+  const card=e.target.closest('.card');if(!card)return;
+  const id=card.dataset.id;
+  const b=e.target.closest('[data-a]');
+  if(id==='__draft'){
+    if(!b)return;
+    if(b.dataset.a==='create')createFromDraft();
+    else if(b.dataset.a==='cancelnew'){UI.draft=null;UI.drafts.new='';drawOverlay();}
+    return;
+  }
+  if(UI.front!==id){UI.front=id;$('#cards').querySelectorAll('.card.front').forEach(c=>c.classList.remove('front'));card.classList.add('front');}
+  if(!b||b.matches('input'))return;
+  cardAction(b.dataset.a,id,b);
+});
+$('#cards').addEventListener('change',e=>{
+  const card=e.target.closest('.card');if(!card)return;
+  const a=e.target.dataset.a,id=card.dataset.id;
+  if(a==='rank'){
+    const v=e.target.value;
+    if(id==='__draft'){UI.draft.rank=v;}else if(UI.edit)UI.edit.rank=v;
+    drawOverlay();return;
+  }
+  if(a==='done'||a==='work')setFlag(id,a,e.target.checked);
+});
+$('#cards').addEventListener('input',e=>{if(e.target.dataset.f)UI.drafts[e.target.dataset.f]=e.target.value;});
+$('#cards').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.dataset.f){
+    e.preventDefault();const f=e.target.dataset.f,card=e.target.closest('.card'),id=card.dataset.id;
+    if(f==='new')createFromDraft();
+    else if(f.startsWith('r:'))sendReply(id);
+    else if(f.startsWith('e:')){const b=card.querySelector('[data-a=savethr],[data-a=savemsg]');if(b)b.click();}
+  }
+});
+// カードのドラッグ
+$('#cards').addEventListener('pointerdown',e=>{
+  const h=e.target.closest('[data-drag]');if(!h||e.target.closest('input,button,label'))return;
+  const card=h.closest('.card');e.preventDefault();
+  DRAG={type:'card',id:card.dataset.id,el:card,sx:e.clientX,sy:e.clientY,l:card.offsetLeft,t:card.offsetTop,moved:false};
+  card.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove',e=>{
+  if(!DRAG)return;
+  const dx=e.clientX-DRAG.sx,dy=e.clientY-DRAG.sy;
+  if(!DRAG.moved&&Math.abs(dx)+Math.abs(dy)<4)return;
+  DRAG.moved=true;
+  const W=PG.w+2*PG.mx,H=PG.h+2*PG.my;
+  if(DRAG.type==='card'){
+    const l=Math.max(0,Math.min(W-DRAG.el.offsetWidth,DRAG.l+dx)),t=Math.max(0,Math.min(H-30,DRAG.t+dy));
+    DRAG.el.style.left=l+'px';DRAG.el.style.top=t+'px';updLine(DRAG.id);
+  }else if(DRAG.type==='pin'){
+    if(DRAG.noMove)return;
+    DRAG.g.setAttribute('transform',`translate(${dx},${dy})`);
+    const r=$('#ov').querySelector(`rect[data-r="${DRAG.id}"]`);if(r)r.setAttribute('transform',`translate(${dx},${dy})`);
+  }else if(DRAG.type==='pan'){
+    const sc=$('#scroller');sc.scrollLeft=DRAG.sl-dx;sc.scrollTop=DRAG.st-dy;$('#stage').classList.add('panning');
+  }else if(DRAG.type==='rect'){
+    const r=$('#tmprect'),x=Math.min(DRAG.ax,DRAG.ax+dx),y=Math.min(DRAG.ay,DRAG.ay+dy);
+    r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',Math.abs(dx));r.setAttribute('height',Math.abs(dy));
+  }
+});
+document.addEventListener('pointerup',e=>{
+  if(!DRAG)return;
+  const D=DRAG;DRAG=null;
+  const dx=e.clientX-D.sx,dy=e.clientY-D.sy;
+  $('#stage').classList.remove('panning');
+  if(D.type==='card'){
+    if(D.moved){
+      const pos={x:(D.el.offsetLeft-PG.mx)/PG.w,y:(D.el.offsetTop-PG.my)/PG.h,t:now()};
+      if(D.id==='__draft'){UI.draft.pos=pos;}else{TH[D.id].pos=pos;scheduleWrite();}
+    }
+    if(D.pending)refresh();
+  }else if(D.type==='pin'){
+    const t=TH[D.id];
+    if(D.moved&&t&&D.noMove){/* 他人のピンは動かさない */}
+    else if(D.moved&&t){t.x=Math.max(0,Math.min(1-(t.w||0),t.x+dx/PG.w));t.y=Math.max(0,Math.min(1-(t.h||0),t.y+dy/PG.h));t.ct=now();changed();}
+    else if(t){
+      if(UI.open===D.id){UI.open=null;}else{UI.open=D.id;UI.front=D.id;}
+      refresh();
+    }
+  }else if(D.type==='pan'){
+    if(!D.moved&&(UI.open||UI.edit)){UI.open=null;UI.edit=null;refresh();}
+    else if(D.pending)refresh();
+  }else if(D.type==='rect'){
+    const x1=(Math.min(D.ax,D.ax+dx)-PG.mx)/PG.w,y1=(Math.min(D.ay,D.ay+dy)-PG.my)/PG.h;
+    let w=Math.abs(dx)/PG.w,h=Math.abs(dy)/PG.h;
+    const cx=Math.max(0,Math.min(1,x1)),cy=Math.max(0,Math.min(1,y1));
+    w=Math.min(w-(cx-x1),1-cx);h=Math.min(h-(cy-y1),1-cy);
+    if(Math.abs(dx)<8||Math.abs(dy)<8)startDraft({kind:'pt',x:(D.ax-PG.mx)/PG.w,y:(D.ay-PG.my)/PG.h});
+    else startDraft({kind:'rect',x:cx,y:cy,w,h});
+  }
+});
+// 図面の上での操作
+$('#stage').addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('.card'))return;
+  const st=$('#stage').getBoundingClientRect(),sx=e.clientX-st.left,sy=e.clientY-st.top;
+  const pin=e.target.closest('[data-pin]');
+  if(pin&&UI.mode==='sel'){
+    const id=pin.dataset.pin,t=TH[id];
+    e.preventDefault();
+    DRAG={type:'pin',id,g:pin,sx:e.clientX,sy:e.clientY,moved:false};
+    if(!t||t.by!==USER.name)DRAG.noMove=true;
+    return;
+  }
+  const inPage=sx>=PG.mx&&sx<=PG.mx+PG.w&&sy>=PG.my&&sy<=PG.my+PG.h;
+  if(UI.mode==='pin'){
+    if(!inPage){toast('図面の上をクリックしてください。');return;}
+    e.preventDefault();startDraft({kind:'pt',x:(sx-PG.mx)/PG.w,y:(sy-PG.my)/PG.h});
+  }else if(UI.mode==='rect'){
+    if(!inPage){toast('図面の上をドラッグしてください。');return;}
+    e.preventDefault();DRAG={type:'rect',ax:sx,ay:sy,sx:e.clientX,sy:e.clientY,moved:false};
+  }else{
+    const sc=$('#scroller');
+    DRAG={type:'pan',sx:e.clientX,sy:e.clientY,sl:sc.scrollLeft,st:sc.scrollTop,moved:false};
+  }
+});
+// Ctrl+ホイールで拡大縮小
+let wheelT=0,wheelS=0,wheelP=null;
+$('#scroller').addEventListener('wheel',e=>{
+  if(!e.ctrlKey||!DOCS[UI.dwg])return;
+  e.preventDefault();
+  wheelS=(wheelS||UI.scale)*(e.deltaY<0?1.15:1/1.15);wheelP=[e.clientX,e.clientY];
+  clearTimeout(wheelT);wheelT=setTimeout(()=>{const s=wheelS;wheelS=0;setZoom(s,wheelP[0],wheelP[1]);},90);
+},{passive:false});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||document.querySelector('.ov'))return;
+  if(UI.draft){UI.draft=null;}else if(UI.edit){UI.edit=null;}else if(UI.open){UI.open=null;}
+  UI.mode='sel';refresh();
+});
+
+/* ---------- 一覧 ---------- */
+const COLS=[['no','番号'],['st','状態'],['rank','ランク'],['dwg','図面'],['by','指摘者'],['text','指摘'],['rep','回答者'],['ans','回答（最新）'],['n','回答数'],['work','担当'],['done','完了'],['upd','更新']];
+function rowsData(){
+  return Object.values(TH).map(t=>{
+    const ms=msgsOf(t),last=ms[ms.length-1];
+    const upd=Math.max(t.t||0,t.et||0,last?(last.et||last.t):0,(t.done&&t.done.t)||0,(t.work&&t.work.t)||0);
+    return {t,ms,last,st:stateOf(t),upd};
+  });
+}
+const SV={no:r=>r.t.no,st:r=>r.st,rank:r=>r.t.rank,dwg:r=>r.t.dwg+'\u0000'+z2(r.t.page).padStart(4,'0'),by:r=>r.t.by,text:r=>r.t.text,
+  rep:r=>r.last?r.last.by:'￿',ans:r=>r.last?r.last.text:'￿',n:r=>r.ms.length,work:r=>r.t.work&&r.t.work.v?1:0,done:r=>r.t.done&&r.t.done.v?1:0,upd:r=>r.upd};
+const cmpv=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'ja',{numeric:true});
+function renderList(){
+  const F=UI.f;
+  // 絞り込み欄
+  $('#f-undone').checked=F.undone;$('#f-all').checked=F.all;
+  $('#f-rank').innerHTML='ABCD'.split('').map(k=>`<label class="rkt t${k}" title="${RANK_DESC[k]}"><input type="checkbox" data-rk="${k}" ${F.rank[k]?'checked':''}>${k}</label>`).join(' ');
+  const dw=[...new Set(DWGS.map(d=>d.key).concat(Object.values(TH).map(t=>t.dwg)))].sort((a,b)=>a.localeCompare(b,'ja',{numeric:true}));
+  $('#f-dwg').innerHTML='<option value="">図面: すべて</option>'+dw.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');$('#f-dwg').value=F.dwg;
+  const bys=[...new Set(Object.values(TH).map(t=>t.by))].sort();
+  $('#f-by').innerHTML='<option value="">指摘者: すべて</option>'+bys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');$('#f-by').value=F.by;
+  const {rows,total,cnt}=listRows();
+  const dd=UI.sort.d;
+  $('#lsum').innerHTML=`全${total}件　<span class="pill p0">未対応 ${cnt[0]}</span> <span class="pill p1">担当対応済 ${cnt[1]}</span> <span class="pill p2">完了 ${cnt[2]}</span>　表示 ${rows.length}件`;
+  const arrow=c=>UI.sort.k===c?(dd>0?' ▲':' ▼'):'';
+  let h=`<table><thead><tr>${COLS.map(([c,l])=>`<th data-sort="${c}">${l}${arrow(c)}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const t=r.t;
+    const ans=F.all?(r.ms.length?r.ms.map(m=>`<div class="am"><span class="n-${m.role}">${esc(m.by)}</span> <span class="tm">${fmtT(m.t)}</span><br>${esc(m.text)}</div>`).join(''):'<span class="tm">回答なし</span>'):(r.last?esc(r.last.text):'<span class="tm">回答なし</span>');
+    h+=`<tr class="${r.st===2?'r-done':r.st===1?'r-work':''}" data-id="${t.id}">
+<td class="c-no"><a class="jump" data-jump="${t.id}" title="図面のこの箇所を開く">${badge(t)}</a></td>
+<td><span class="pill p${r.st}">${STATE[r.st]}</span></td>
+<td><b class="t${t.rank}">${t.rank}</b> ${RANK[t.rank].lb}</td>
+<td>${esc(t.dwg)}<br><span class="tm">p.${t.page}</span></td>
+<td><span class="n-${t.role}">${esc(t.by)}</span><br><span class="tm">${fmtT(t.t)}</span></td>
+<td class="c-text">${esc(t.text)}</td>
+<td>${r.last?`<span class="n-${r.last.role}">${esc(r.last.by)}</span><br><span class="tm">${fmtT(r.last.t)}</span>`:''}</td>
+<td class="c-ans">${ans}</td>
+<td style="text-align:center">${r.ms.length}</td>
+<td>${ckHTML('work',t)}</td>
+<td>${ckHTML('done',t)}</td>
+<td class="tm">${fmtT(r.upd)}</td></tr>`;
+  });
+  h+='</tbody></table>';
+  if(!rows.length)h+=`<div class="nores">${total?'条件に合う指摘はありません。':'まだ指摘はありません。図面で「● ピン」か「▭ 範囲」を選んで、図面の上に指摘を書きます。'}</div>`;
+  $('#lwrap').innerHTML=h;
+}
+$('#lwrap').addEventListener('click',e=>{
+  const th=e.target.closest('th[data-sort]');
+  if(th){const c=th.dataset.sort;if(UI.sort.k===c){if(UI.sort.d===1)UI.sort.d=-1;else UI.sort={k:'def',d:1};}else UI.sort={k:c,d:1};renderList();return;}
+  const j=e.target.closest('[data-jump]');if(j)jump(j.dataset.jump);
+});
+$('#lwrap').addEventListener('change',e=>{const a=e.target.dataset.a,tr=e.target.closest('tr');if(tr&&(a==='done'||a==='work'))setFlag(tr.dataset.id,a,e.target.checked);});
+$('#lbar').addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='f-undone')UI.f.undone=el.checked;
+  else if(el.id==='f-all')UI.f.all=el.checked;
+  else if(el.id==='f-dwg')UI.f.dwg=el.value;
+  else if(el.id==='f-by')UI.f.by=el.value;
+  else if(el.dataset.rk)UI.f.rank[el.dataset.rk]=el.checked;
+  renderList();
+});
+$('#f-q').addEventListener('input',e=>{UI.f.q=e.target.value;renderList();});
+
+/* ---------- 一覧の絞り込み・並べ替え（画面と記録表で共通） ---------- */
+function listRows(){
+  const F=UI.f;
+  let rows=rowsData();
+  const total=rows.length,cnt=[0,0,0];rows.forEach(r=>cnt[r.st]++);
+  const q=F.q.trim().toLowerCase();
+  rows=rows.filter(r=>(!F.undone||r.st<2)&&F.rank[r.t.rank]&&(!F.dwg||r.t.dwg===F.dwg)&&(!F.by||r.t.by===F.by)&&
+    (!q||(r.t.text+'\n'+r.ms.map(m=>m.by+' '+m.text).join('\n')+'\n'+r.t.by).toLowerCase().includes(q)));
+  return {rows:sortRows(rows),total,cnt};
+}
+function sortRows(rows){
+  const k=UI.sort.k,dd=UI.sort.d;
+  return rows.sort((a,b)=>{
+    let c=0;
+    if(k==='def'){c=a.st-b.st||cmpv(a.t.rank,b.t.rank);}
+    else c=cmpv(SV[k](a),SV[k](b))*dd;
+    return c||a.t.no-b.t.no;
+  });
+}
+function filterDesc(){
+  const F=UI.f,p=[];
+  if(F.undone)p.push('未完了のみ');
+  const rk='ABCD'.split('').filter(k=>F.rank[k]);if(rk.length<4)p.push('ランク '+rk.join('・'));
+  if(F.dwg)p.push('図面 '+F.dwg);
+  if(F.by)p.push('指摘者 '+F.by);
+  if(F.q.trim())p.push('検索「'+F.q.trim()+'」');
+  return p.join('／');
+}
+
+/* ---------- 記録表のPDF出力（A4横・印刷機能で「PDFに保存」） ---------- */
+function printDialog(){
+  if(!ROOT){toast('先に物件フォルダを開いてください。');return;}
+  const all=Object.keys(TH).length,shown=listRows().rows.length,fd=filterDesc();
+  modal({title:'記録表をPDFで出力（A4横）',okText:'印刷画面を開く',
+    body:`<p class="sub">範囲</p>
+<label><input type="radio" name="pr-r" value="all" checked> すべての指摘（${all}件）</label>
+<label><input type="radio" name="pr-r" value="shown" ${fd?'':'disabled'}> 一覧で絞り込んだ指摘（${shown}件）${fd?'<br><span class="sub">'+esc(fd)+'</span>':'<span class="sub">　※いまは絞り込みなし</span>'}</label>
+<p class="sub">並び順</p>
+<label><input type="radio" name="pr-s" value="no" checked> 番号順</label>
+<label><input type="radio" name="pr-s" value="list"> 一覧と同じ並び順</label>
+<p class="sub" style="margin-top:12px">印刷画面が開いたら、送信先（プリンター）を<b>「PDFに保存」</b>にして保存してください。用紙はA4横に設定してあります。</p>`,
+    onOk:ov=>{
+      const r=ov.querySelector('[name=pr-r]:checked').value,s=ov.querySelector('[name=pr-s]:checked').value;
+      setTimeout(()=>printRecord(r==='shown',s==='no'),50);
+    }});
+}
+function printRecord(onlyShown,byNo){
+  let rows=onlyShown?listRows().rows:sortRows(rowsData());
+  if(byNo)rows.sort((a,b)=>a.t.no-b.t.no);
+  const cnt=[0,0,0],rc={A:0,B:0,C:0,D:0};rows.forEach(r=>{cnt[r.st]++;rc[r.t.rank]++;});
+  const fd=onlyShown?filterDesc():'';
+  const dt2=t=>{const d=new Date(t);return `<span class="nw">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}</span><br><span class="nw">${z2(d.getHours())}:${z2(d.getMinutes())}</span>`;};
+  const flag=(f,lb)=>f&&f.v?`<b>✓ ${lb}</b><br>${esc(f.by)}<br>${dt2(f.t)}`:'—';
+  const body=rows.map(r=>{
+    const t=r.t;
+    const ans=r.ms.length?r.ms.map(m=>`<div class="pm"><b>${esc(m.by)}</b>（${ROLE[m.role]||''}）${fmtTF(m.t)}${m.et?'（編集 '+fmtTF(m.et)+'）':''}<br>${esc(m.text)}</div>`).join(''):'<span class="pg">回答なし</span>';
+    return `<tr><td class="c">${t.no}</td><td class="c"><b>${t.rank}</b><br>${RANK[t.rank].lb}</td><td class="c nw">${STATE[r.st]}</td><td>${esc(t.dwg)}<br>p.${t.page}</td><td>${esc(t.by)}<br>${dt2(t.t)}</td><td class="tx">${esc(t.text)}${t.et?`<div class="pg">（編集 ${fmtTF(t.et)}）</div>`:''}</td><td class="tx">${ans}</td><td class="c">${flag(t.work,'済')}</td><td class="c">${flag(t.done,'完了')}</td></tr>`;
+  }).join('');
+  const nm=ROOT?ROOT.name:'';
+  const h=`<div class="pr-head"><div class="pr-l"><h1>DRレビュー 指摘記録表</h1>
+<table class="pr-meta"><tr><th>物件</th><td>${esc(nm)}</td><th>出力日時</th><td>${fmtTF(now())}</td></tr>
+<tr><th>範囲</th><td>${onlyShown?'絞り込み: '+esc(fd||'なし'):'すべての指摘'}</td><th>出力者</th><td>${esc(USER.name)}（${ROLE[USER.role]}）</td></tr>
+<tr><th>集計</th><td colspan="3">全${rows.length}件　未対応 ${cnt[0]}　担当対応済 ${cnt[1]}　完了 ${cnt[2]}　｜　A 不適合 ${rc.A}　B 重大 ${rc.B}　C 修正 ${rc.C}　D 助言 ${rc.D}</td></tr></table></div>
+<table class="pr-stamp"><tr><th>承認</th><th>確認</th><th>作成</th></tr><tr><td></td><td></td><td></td></tr></table></div>
+<table class="pr-tb"><colgroup><col style="width:10mm"><col style="width:13mm"><col style="width:20mm"><col style="width:42mm"><col style="width:22mm"><col style="width:56mm"><col style="width:74mm"><col style="width:20mm"><col style="width:20mm"></colgroup>
+<thead><tr><th>No.</th><th>ランク</th><th>状態</th><th>図面・頁</th><th>指摘者・日時</th><th>指摘内容</th><th>回答・やり取り</th><th>担当対応</th><th>完了</th></tr></thead>
+<tbody>${body||'<tr><td colspan="9" class="c">指摘はありません</td></tr>'}</tbody></table>
+<p class="pr-note">ランク　A 不適合／B 重大（Aにつながる可能性）／C 修正（確認して提出）／D 助言（修正までは求めない）　状態　未対応 → 担当対応済（設計担当が確認）→ 完了（チェッカーが確認）</p>`;
+  $('#print').innerHTML=h;
+  const cssStr=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ')+'"';
+  $('#pr-page').textContent=`@page{size:A4 landscape;margin:10mm 10mm 12mm;@bottom-left{content:${cssStr('DRレビュー 指摘記録表　'+nm+'　出力 '+fmtTF(now()))};font-size:7.5pt;color:#555}@bottom-right{content:counter(page) " / " counter(pages);font-size:7.5pt;color:#555}}`;
+  window.print();
+}
+window.addEventListener('afterprint',()=>{const p=$('#print');if(p)p.innerHTML='';});
+$('#b-print').addEventListener('click',printDialog);
+async function jump(id){
+  const t=TH[id];if(!t)return;
+  setView('dwg');
+  UI.open=id;UI.front=id;UI.flash=id;delete UI.cs[id];
+  const ok=await openDwg(t.dwg,t.page,{center:{x:t.x+(t.w||0)/2,y:t.y+(t.h||0)/2}});
+  if(!ok)return;
+  setTimeout(()=>{if(UI.flash===id){UI.flash=null;}},2600);
+}
+
+/* ---------- 画面切替・ヘッダー ---------- */
+function setView(v){
+  UI.view=v;
+  $('#v-dwg').hidden=v!=='dwg';$('#v-list').hidden=v!=='list';
+  document.querySelectorAll('#tabs .btn').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  $('#dwgbar').querySelectorAll('select,button').forEach(b=>{b.style.visibility=v==='dwg'?'':'hidden';});
+  if(v==='dwg'&&DOCS[UI.dwg]){renderPage({});}
+  refresh();
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view);});
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode);});
+$('#dwgsel').addEventListener('change',e=>{if(e.target.value){UI.open=null;openDwg(e.target.value,1);}});
+$('#pgprev').addEventListener('click',()=>{UI.open=null;openDwg(UI.dwg,UI.page-1);});
+$('#pgnext').addEventListener('click',()=>{UI.open=null;openDwg(UI.dwg,UI.page+1);});
+$('#zin').addEventListener('click',()=>setZoom(UI.scale*1.25));
+$('#zout').addEventListener('click',()=>setZoom(UI.scale/1.25));
+$('#zfit').addEventListener('click',()=>{UI.fit=true;renderPage({centerPage:true});});
+$('#cardmode').addEventListener('change',e=>{UI.cardMode=e.target.value;UI.cs={};saveUiProj();refresh();});
+$('#b-proj').addEventListener('click',pickProject);
+$('#b-sync').addEventListener('click',syncDialog);
+$('#b-user').addEventListener('click',()=>userDialog(false));
+let rzT=0;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(UI.fit&&DOCS[UI.dwg]&&UI.view==='dwg')renderPage({centerPage:true});},200);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+window.addEventListener('focus',poll);
+window.addEventListener('pagehide',()=>{if(wDirty)flushWrite();});
+
+/* ---------- 小物 ---------- */
+function modal({title,body,okText='OK',cancel=true,onOk,onOpen}){
+  const ov=document.createElement('div');ov.className='ov';
+  ov.innerHTML=`<div class="md"><h3>${esc(title)}</h3><div class="mb">${body}</div><p class="warn"></p><div class="mf">${cancel?'<button class="btn" data-m="x">キャンセル</button>':''}<button class="btn pri" data-m="ok">${esc(okText)}</button></div></div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='x'){close();return;}if(onOk&&onOk(ov)===false)return;close();});
+  ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input:not([type=radio])')){e.preventDefault();ov.querySelector('[data-m=ok]').click();}if(e.key==='Escape'&&cancel)close();});
+  if(onOpen)onOpen(ov);
+  const f=ov.querySelector('input:not([type=radio])');if(f)setTimeout(()=>f.focus(),0);
+  return {ov,close};
+}
+function userDialog(force){
+  const names=Object.keys(PEOPLE).sort();
+  modal({title:'あなたの名前と役割',cancel:!force,okText:'決定',
+    body:`<label>名前<input id="u-n" list="u-l" value="${esc(USER.name)}" autocomplete="off"></label><datalist id="u-l">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+<div class="roles"><label><input type="radio" name="u-r" value="chk" ${USER.role==='chk'?'checked':''}><span><b class="n-chk">チェッカー</b>　指摘を書き、完了を付ける</span></label><label><input type="radio" name="u-r" value="des" ${USER.role==='des'?'checked':''}><span><b class="n-des">設計担当</b>　回答を書き、担当対応済を付ける</span></label></div>
+<p class="sub">名前は投稿者として記録されます。共有ファイルの名前にも使います。</p>`,
+    onOpen:ov=>{ov.querySelector('#u-n').addEventListener('input',e=>{const r=PEOPLE[e.target.value.trim()];if(r){const x=ov.querySelector(`[name=u-r][value=${r}]`);if(x)x.checked=true;}});},
+    onOk:ov=>{
+      const n=ov.querySelector('#u-n').value.trim();
+      if(!n){ov.querySelector('.warn').textContent='名前を入力してください。';return false;}
+      USER.name=n;USER.role=ov.querySelector('[name=u-r]:checked').value;saveUser();
+      if(!isChk()&&UI.mode!=='sel')UI.mode='sel';
+      scheduleWrite();updateSync();refresh();
+    }});
+}
+let toastT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);}
+
+updateSync();refresh();restoreRoot();
+</script>
+</body>
+</html>
