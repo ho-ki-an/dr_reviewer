@@ -126,6 +126,12 @@ td.c-no{white-space:nowrap}
 .ov{position:fixed;inset:0;background:rgba(20,28,40,.45);display:flex;align-items:center;justify-content:center;z-index:50}
 .md{background:#fff;border-radius:12px;padding:18px 22px;width:min(460px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .md h3{margin:0 0 10px;font-size:16px}
+.xf-act{display:flex;gap:8px;margin:10px 0 4px}
+.xf-act .btn{flex:1;padding:8px 10px}
+.md ol.xf{margin:6px 0 0;padding-left:1.4em}
+.md ol.xf li{margin:3px 0}
+#dropmask{position:fixed;inset:0;z-index:60;background:rgba(43,111,214,.18);border:4px dashed #2b6fd6;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:bold;color:#1d4f9e;pointer-events:none}
+#dropmask.show{display:flex}
 .md label{display:block;margin:8px 0}
 .md input[type=text],.md input:not([type]){width:100%;padding:5px 8px;border:1px solid #c4c9d2;border-radius:6px;margin-top:3px}
 .md .roles label{display:flex;gap:6px;align-items:center;border:1.5px solid #d5d9e0;border-radius:8px;padding:6px 10px;cursor:pointer}
@@ -187,6 +193,7 @@ td.c-no{white-space:nowrap}
   <span id="stat"></span>
   <button class="btn" id="b-user"></button>
   <button class="btn" id="b-sync">共有: 未接続</button>
+  <button class="btn" id="b-xfer" title="同期フォルダが使えない相手と、ファイルを送り合って指摘をやり取りします">ファイルで受け渡し</button>
 </header>
 <main>
   <section id="v-dwg">
@@ -210,6 +217,7 @@ td.c-no{white-space:nowrap}
   </section>
 </main>
 <div id="toast"></div>
+<div id="dropmask">指摘ファイル（.json）を離すと取り込みます</div>
 <div id="print"></div>
 <style id="pr-page"></style>
 <script>
@@ -451,6 +459,96 @@ function syncDialog(){
   const {ov}=modal({title:'共有の状態',cancel:false,okText:'閉じる',body:`<p>物件フォルダ: <b>${esc(ROOT.name)}</b><br>最終同期: ${SYNC.last?fmtT(SYNC.last):'—'}</p>${SYNC.err?`<p class="warn">${esc(SYNC.err)}</p>`:''}<p class="sub">この物件に書き込んだ人</p><ul>${us.length?us.map(u=>`<li><span class="${u.role==='chk'?'n-chk':'n-des'}">${esc(u.user)}</span>（${ROLE[u.role]||''}・最終保存 ${fmtT(u.savedAt)}）</li>`).join(''):'<li>まだいません</li>'}</ul><p><button class="btn" data-s="now">今すぐ同期</button></p><p class="sub">データは物件フォルダの中の「dr_data」フォルダに、1人1ファイルで保存しています。</p>`});
   ov.addEventListener('click',async e=>{if(e.target.closest('[data-s=now]')){await poll();toast('同期しました');}});
 }
+
+/* ---------- ファイルで受け渡し（同期フォルダが使えない相手とのやり取り） ----------
+   書き出し: 自分のデータ（全員分の指摘を含む）を1つのJSONにして保存する。
+   取り込み: 受け取ったJSONを dr_data に u_名前_端末.json として置く。あとは通常の同期と同じ仕組みで合わさる。 */
+const fsafe=s=>String(s||'').replace(/[\\\/:*?"<>|\s]/g,'_');
+const ymd=()=>{const d=new Date();return d.getFullYear()+z2(d.getMonth()+1)+z2(d.getDate());};
+function xferDialog(){
+  const {ov,close}=modal({title:'ファイルで受け渡し',cancel:false,okText:'閉じる',
+    body:`<p class="sub">同期フォルダが使えない相手とも、ファイルを送り合えばやり取りできます。</p>
+<div class="xf-act"><button class="btn pri" data-x="exp">書き出す（送る）</button><button class="btn" data-x="imp">取り込む（受け取る）</button></div>
+<input type="file" id="xf-file" accept=".json,application/json" multiple hidden>
+<ol class="xf">
+<li><b>送るとき</b>：「書き出す」でできたファイル（DR_物件名_名前_日付.json）を、メールなどで相手に送ります。初めての相手には図面PDFも一緒に送ります。</li>
+<li><b>受け取ったとき</b>：「取り込む」でファイルを選びます。この画面にファイルをドラッグしても取り込めます。</li>
+<li><b>相手側の準備</b>：自分のPCに物件フォルダを作って図面PDFを入れ、「物件フォルダを開く」で選びます。同期の設定は要りません。</li>
+</ol>
+<p class="sub">図面PDFのファイル名は、送り手と受け手で同じにしておいてください。指摘は図面のファイル名で結び付いています。</p>`});
+  const inp=ov.querySelector('#xf-file');
+  inp.addEventListener('change',async()=>{const fs=[...inp.files];inp.value='';if(fs.length){close();await importFiles(fs);}});
+  ov.addEventListener('click',e=>{
+    const b=e.target.closest('[data-x]');if(!b)return;
+    if(b.dataset.x==='exp'){exportData();}
+    else{if(!DIR){toast('先に「物件フォルダを開く」で物件フォルダを選んでください。');return;}inp.click();}
+  });
+}
+function exportData(){
+  if(!DIR){toast('先に「物件フォルダを開く」で物件フォルダを選んでください。');return;}
+  if(!USER.name){userDialog(true);return;}
+  const doc=Object.assign(ownDoc(),{proj:ROOT.name,exported:now()});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}));
+  a.download='DR_'+fsafe(ROOT.name)+'_'+fsafe(USER.name)+'_'+ymd()+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  toast('書き出しました（'+Object.keys(TH).length+'件の指摘）。このファイルを相手に送ってください。');
+}
+async function importFiles(files){
+  if(!DIR){toast('先に「物件フォルダを開く」で物件フォルダを選んでから取り込んでください。');return;}
+  const ok=[],bad=[],other=new Set();
+  for(const f of files){
+    let d;try{d=JSON.parse(await f.text());}catch(e){bad.push(f.name+'（読めないファイル）');continue;}
+    if(!d||d.app!=='dr-reviewer'||!d.th||!d.user||!d.dev){bad.push(f.name+'（DRレビュワーのファイルではありません）');continue;}
+    const name='u_'+fsafe(d.user)+'_'+d.dev+'.json';
+    if(name===OWN()){bad.push(f.name+'（自分が書き出したファイル）');continue;}
+    if(d.proj&&d.proj!==ROOT.name)other.add(d.proj);
+    ok.push({f,d,name});
+  }
+  const run=async()=>{
+    let n=0;
+    for(const x of ok){
+      try{
+        // すでに同じ人の、より新しいファイルがあれば残す
+        try{const ex=await DIR.getFileHandle(x.name);const od=JSON.parse(await (await ex.getFile()).text());if((od.savedAt||0)>(x.d.savedAt||0)){n++;continue;}}catch(e){}
+        const fh=await DIR.getFileHandle(x.name,{create:true});
+        const w=await fh.createWritable();await w.write(JSON.stringify(x.d));await w.close();n++;
+      }catch(e){bad.push(x.f.name+'（保存できません: '+(e&&e.message||e)+'）');}
+    }
+    await poll();
+    const keys=new Set(DWGS.map(d=>d.key));
+    const miss=[...new Set(Object.values(TH).map(t=>t.dwg).filter(k=>k&&!keys.has(k)))];
+    const who=[...new Set(ok.map(x=>x.d.user))];
+    modal({title:'取り込みました',cancel:false,okText:'閉じる',
+      body:(n?`<p>${esc(who.join('、'))} さんのデータを取り込みました。</p>`:'<p>取り込めたファイルはありませんでした。</p>')
+        +(bad.length?`<p class="warn">取り込めなかったファイル</p><ul>${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:'')
+        +(miss.length?`<p class="warn">次の図面がこの物件フォルダにありません。同じファイル名で入れると、指摘が図面に表示されます。</p><ul>${miss.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:'')});
+  };
+  if(!ok.length){modal({title:'取り込めませんでした',cancel:false,okText:'閉じる',body:`<ul>${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`});return;}
+  if(other.size){
+    modal({title:'別の物件のファイルかもしれません',okText:'取り込む',
+      body:`<p>ファイルの物件名: <b>${esc([...other].join('、'))}</b><br>開いている物件フォルダ: <b>${esc(ROOT.name)}</b></p><p>物件フォルダの名前が違うだけなら、そのまま取り込んで構いません。</p>`,
+      onOk:()=>{run();}});
+    return;
+  }
+  await run();
+}
+/* 画面にファイルをドラッグして取り込む */
+(()=>{
+  const mask=document.getElementById('dropmask');let depth=0;
+  const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+  window.addEventListener('dragenter',e=>{if(!hasFiles(e))return;depth++;mask.classList.add('show');});
+  window.addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--depth<=0){depth=0;mask.classList.remove('show');}});
+  window.addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault();});
+  window.addEventListener('drop',e=>{
+    if(!hasFiles(e))return;e.preventDefault();depth=0;mask.classList.remove('show');
+    const fs=[...e.dataTransfer.files].filter(f=>/\.json$/i.test(f.name));
+    if(!fs.length){toast('取り込めるのは、書き出した指摘ファイル（.json）です。');return;}
+    document.querySelectorAll('.ov').forEach(o=>o.remove());
+    importFiles(fs);
+  });
+})();
 
 /* ---------- PDF ---------- */
 let PDF_OK=false;
@@ -1072,6 +1170,7 @@ $('#zfit').addEventListener('click',()=>{UI.fit=true;renderPage({centerPage:true
 $('#cardmode').addEventListener('change',e=>{UI.cardMode=e.target.value;UI.cs={};saveUiProj();refresh();});
 $('#b-proj').addEventListener('click',pickProject);
 $('#b-sync').addEventListener('click',syncDialog);
+$('#b-xfer').addEventListener('click',xferDialog);
 $('#b-user').addEventListener('click',()=>userDialog(false));
 let rzT=0;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(UI.fit&&DOCS[UI.dwg]&&UI.view==='dwg')renderPage({centerPage:true});},200);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
